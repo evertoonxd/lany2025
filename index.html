@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Aniversário ❤️</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg,#ffe6f0,#e6f0ff);
+      color: #333;
+      text-align: center;
+      overflow-x: hidden;
+    }
+    /* canvas confetti */
+    canvas#confetti-canvas{
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      z-index: 999;
+      width: 100%;
+      height: 100%;
+    }
+
+    header {
+      background: #ff80aa;
+      color: white;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+      position: relative;
+      z-index: 1;
+    }
+    .logo {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    h1 {
+      margin: 0;
+    }
+    .messages {
+      margin: 20px;
+    }
+    .messages p {
+      background: #fff;
+      padding: 10px;
+      border-radius: 12px;
+      margin: 10px auto;
+      max-width: 600px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      animation: fadeIn 1s ease;
+    }
+    @keyframes fadeIn {
+      from {opacity: 0; transform: translateY(20px);}
+      to {opacity: 1; transform: translateY(0);}
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 20px;
+    }
+    .gallery img {
+      width: 100%;
+      height: 150px;        /* altura fixa para todas */
+      object-fit: cover;    /* corta o excesso sem distorcer */
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.3s;
+    }
+    .gallery img:hover {
+      transform: scale(1.05);
+    }
+    .lightbox {
+      position: fixed;
+      top:0; left:0;
+      width:100%; height:100%;
+      background: rgba(0,0,0,0.8);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index: 1000;
+    }
+    .lightbox img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 12px;
+      box-shadow: 0 0 20px #fff;
+    }
+    footer {
+      margin: 30px;
+      position: relative;
+      z-index: 1;
+    }
+    button {
+      padding: 10px 15px;
+      margin: 5px;
+      border: none;
+      border-radius: 12px;
+      background: #ff80aa;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #ff4d88;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas para confete -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <header>
+    <div class="logo">
+      <img src="fotos/ft.jpg" alt="Logo">
+    </div>
+    <h1>Feliz Aniversário, Amor ❤️</h1>
+  </header>
+
+  <section class="messages" id="messages"></section>
+
+  <section class="gallery" id="gallery"></section>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lightbox-img" src="" alt="">
+  </div>
+
+  <footer>
+    <button id="confetti">Regenerar Confete 🎉</button>
+    <button id="toggleMusic">Ouvir música ♫</button>
+    <button id="downloadPhotos">Baixar Fotos</button>
+    
+    <small>Feito com ❤️ para você.</small>
+
+  </footer>
+
+  <audio id="music" src="Matheus&Kauan-QueSorteaNossa.mp3" loop></audio>
+
+  <script>
+    const NOME = "Meu Amor";
+    const MENSAGENS = [
+      "Hoje é o seu dia especial ❤️",
+      "Sou grato por cada momento ao seu lado 🌹",
+      "Que sua vida seja cheia de alegria, saúde e amor 🎂",
+      "Te amo para sempre 💕"
+    ];
+    const FOTOS = [
+      "fotos/foto1.png","fotos/foto2.png","fotos/foto3.png","fotos/foto4.png"
+    ];
+    const MUSICA = "Matheus&Kauan-QueSorteaNossa.mp3";
+
+    let musicPlaying = false;
+    let slideInterval = null;
+
+    // ---------- INICIALIZAÇÃO ----------
+    window.onload = ()=>{
+      // mensagens
+      const msgDiv=document.getElementById('messages');
+      MENSAGENS.forEach(m=>{
+        const p=document.createElement('p');
+        p.textContent=m;
+        msgDiv.appendChild(p);
+      });
+
+      // galeria
+      const gal=document.getElementById('gallery');
+      FOTOS.forEach(f=>{
+        const img=document.createElement('img');
+        img.src=f;
+        img.alt="Foto";
+        img.onclick=()=>openLightbox(f);
+        gal.appendChild(img);
+      });
+
+      // tentar autoplay música
+      const m = document.getElementById('music');
+      if(MUSICA && m){
+        m.play().then(()=>{
+          musicPlaying = true;
+          document.getElementById('toggleMusic').textContent='Pausar música ▮▮';
+        }).catch(()=>{ /* autoplay bloqueado, usuário pode apertar o botão */ });
+      } else {
+        document.getElementById('toggleMusic').style.display='none';
+      }
+
+      // confete automático (inicia imediatamente)
+      makeConfetti(140); // número de pedaços (ajuste se quiser)
+      drawConfetti();
+    };
+
+    // ---------- LIGHTBOX + SLIDESHOW ----------
+    const lightbox=document.getElementById('lightbox');
+    const lbimg=document.getElementById('lightbox-img');
+    function openLightbox(src){
+      lightbox.style.display='flex';
+      lbimg.src=src;
+      startSlideshow(FOTOS.indexOf(src));
+    }
+    lightbox.addEventListener('click',()=>{
+      lightbox.style.display='none';
+      lbimg.src='';
+      if(slideInterval){ clearInterval(slideInterval); slideInterval=null; }
+    });
+    function startSlideshow(startIndex=0){
+      let i = (startIndex >= 0) ? startIndex : 0;
+      if(slideInterval) clearInterval(slideInterval);
+      slideInterval = setInterval(()=>{
+        i = (i+1) % FOTOS.length;
+        lbimg.src = FOTOS[i];
+      }, 3000);
+    }
+
+    // ---------- CONFETTI (canvas) ----------
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const ctx = confettiCanvas.getContext('2d');
+    function resizeCanvas(){
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let confettiPieces = [];
+    function makeConfetti(num = 120){
+      confettiPieces = [];
+      const colors = ['#ff6b8a','#6bc8ff','#ffd166','#ffb3c6','#9be7ff','#c1ffd7'];
+      for(let i=0;i<num;i++){
+        confettiPieces.push({
+          x: Math.random()*confettiCanvas.width,
+          y: Math.random()*-confettiCanvas.height,
+          w: 6 + Math.random()*10,
+          h: 8 + Math.random()*12,
+          rot: Math.random()*360,
+          vy: 1 + Math.random()*3,
+          vx: -0.6 + Math.random()*1.2,
+          ang: -0.1 + Math.random()*0.2,
+          color: colors[Math.floor(Math.random()*colors.length)],
+          tilt: Math.random()*10
+        });
+      }
+    }
+
+    function drawConfetti(){
+      ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+      confettiPieces.forEach(p=>{
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.rot * Math.PI/180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+        ctx.restore();
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.ang * 7;
+
+        // reciclar quando sair da tela
+        if(p.y > confettiCanvas.height + 20){
+          p.y = -20 - Math.random()*100;
+          p.x = Math.random()*confettiCanvas.width;
+        }
+        if(p.x > confettiCanvas.width + 20) p.x = -20;
+        if(p.x < -20) p.x = confettiCanvas.width + 20;
+      });
+      requestAnimationFrame(drawConfetti);
+    }
+
+    // botão para regenerar confete (gera novas peças)
+    document.getElementById('confetti').addEventListener('click',()=>{ makeConfetti(180); });
+
+    // ---------- MÚSICA ----------
+    document.getElementById('toggleMusic').addEventListener('click',(e)=>{
+      const m=document.getElementById('music');
+      if(!m) return;
+      if(musicPlaying){
+        m.pause();
+        musicPlaying=false;
+        e.target.textContent='Ouvir música ♫';
+      } else {
+        m.play();
+        musicPlaying=true;
+        e.target.textContent='Pausar música ▮▮';
+      }
+    });
+
+    // ---------- BAIXAR FOTOS (abre em abas) ----------
+    document.getElementById('downloadPhotos').addEventListener('click',()=>{
+      FOTOS.forEach(f=>window.open(f,'_blank'));
+    });
+
+  </script>
+
+</body>
+</html>
